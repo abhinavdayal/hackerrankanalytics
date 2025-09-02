@@ -6,17 +6,25 @@ interface AuthProps {
   onAuthSuccess: () => void;
 }
 
+function getErrorMessage(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  if (typeof error === 'string') return error;
+  try { return JSON.stringify(error); } catch { return 'An unknown error occurred'; }
+}
+
 export default function Auth({ onAuthSuccess }: AuthProps) {
   const [isLogin, setIsLogin] = useState(true);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [info, setInfo] = useState('');
 
   const handleAuth = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     setError('');
+    setInfo('');
 
     try {
       if (isLogin) {
@@ -33,8 +41,29 @@ export default function Auth({ onAuthSuccess }: AuthProps) {
         if (error) throw error;
       }
       onAuthSuccess();
-    } catch (error: any) {
-      setError(error.message);
+    } catch (error: unknown) {
+      setError(getErrorMessage(error));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleForgotPassword = async () => {
+    setLoading(true);
+    setError('');
+    setInfo('');
+    try {
+      if (!email) {
+        setError('Please enter your email to receive the reset link.');
+        return;
+      }
+      const { error } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: window.location.origin,
+      });
+      if (error) throw error;
+      setInfo('Password reset email sent. Check your inbox.');
+    } catch (err: unknown) {
+      setError(getErrorMessage(err) || 'Failed to send reset email');
     } finally {
       setLoading(false);
     }
@@ -59,6 +88,11 @@ export default function Auth({ onAuthSuccess }: AuthProps) {
           {error && (
             <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-md text-sm">
               {error}
+            </div>
+          )}
+          {info && (
+            <div className="bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-md text-sm">
+              {info}
             </div>
           )}
 
@@ -102,6 +136,25 @@ export default function Auth({ onAuthSuccess }: AuthProps) {
             </div>
           </div>
 
+          <div className="flex items-center justify-between">
+            <button
+              type="button"
+              onClick={handleForgotPassword}
+              className="text-indigo-600 hover:text-indigo-500 text-sm font-medium transition-colors"
+              disabled={loading}
+            >
+              Forgot password?
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setIsLogin(!isLogin)}
+              className="text-indigo-600 hover:text-indigo-500 text-sm font-medium transition-colors"
+            >
+              {isLogin ? "Don't have an account? Sign up" : 'Already have an account? Sign in'}
+            </button>
+          </div>
+
           <div>
             <button
               type="submit"
@@ -116,16 +169,6 @@ export default function Auth({ onAuthSuccess }: AuthProps) {
                   {isLogin ? 'Sign In' : 'Sign Up'}
                 </>
               )}
-            </button>
-          </div>
-
-          <div className="text-center">
-            <button
-              type="button"
-              onClick={() => setIsLogin(!isLogin)}
-              className="text-indigo-600 hover:text-indigo-500 text-sm font-medium transition-colors"
-            >
-              {isLogin ? "Don't have an account? Sign up" : 'Already have an account? Sign in'}
             </button>
           </div>
         </form>
